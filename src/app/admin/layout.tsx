@@ -113,7 +113,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       label: 'Semua Event & Pendaftar',
       href: '/admin/events',
       icon: CalendarDays,
-      active: pathname === '/admin/events' || pathname.startsWith('/admin/events/'),
+      active:
+        pathname === '/admin/events' ||
+        (pathname.startsWith('/admin/events/') && pathname !== '/admin/events/new'),
     },
     {
       label: 'Buat Event Baru',
@@ -144,10 +146,11 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-neutral-200/90 bg-white dark:border-neutral-800 dark:bg-neutral-900 shrink-0">
         {/* Brand / Org Header with Monochrome EVP Logo */}
-        <div className="p-4 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
-          <Link href="/admin" className="hover:opacity-90 transition-opacity">
+        <div className="p-4 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between gap-2">
+          <Link href="/admin" className="hover:opacity-90 transition-opacity min-w-0">
             <AppLogo size="sm" subtitle={activeOrg?.name || 'Admin Portal'} />
           </Link>
+          <ThemeToggle />
         </div>
 
         {/* Organization switcher: everything below is scoped to this tenant */}
@@ -251,6 +254,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               className="p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
               aria-label="Toggle Navigation Menu"
+              aria-expanded={isMobileMenuOpen}
             >
               {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -269,6 +273,31 @@ function AdminShell({ children }: { children: React.ReactNode }) {
               mobileMenu.closing ? 'animate-out fade-out slide-out-to-top-2 pointer-events-none' : 'animate-in fade-in slide-in-from-top-2'
             }`}
           >
+            {organizations.length > 1 && (
+              <div className="pb-2 mb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <label
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-1"
+                  htmlFor="mobile-org-switcher"
+                >
+                  Organisasi Aktif
+                </label>
+                <select
+                  id="mobile-org-switcher"
+                  value={activeOrg?.id || ''}
+                  onChange={(e) => {
+                    setActiveOrg(e.target.value);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full h-9 rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-900 dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-100"
+                >
+                  {organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {navItems.map((item) => {
               const Icon = item.icon;
               return (

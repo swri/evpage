@@ -661,6 +661,34 @@ export async function updateRegistrationStatus(
   return updated;
 }
 
+/** Batch status update in a single database round-trip (avoids N+1 queries). */
+export async function bulkUpdateRegistrationStatus(
+  ids: string[],
+  status: RegistrationStatus,
+  admin_note?: string
+): Promise<Registration[]> {
+  if (ids.length === 0) return [];
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const payload: Record<string, unknown> = { status };
+    if (admin_note !== undefined) payload.admin_note = admin_note;
+    payload.verified_at = status === 'verified' ? new Date().toISOString() : null;
+    const { data, error } = await supabase
+      .from('registrations')
+      .update(payload)
+      .in('id', ids)
+      .select();
+    if (error) throw dbError('memperbarui status pendaftaran secara masal', error);
+    return (data || []) as Registration[];
+  }
+
+  const results: Registration[] = [];
+  for (const id of ids) {
+    results.push(await updateRegistrationStatus(id, status, admin_note));
+  }
+  return results;
+}
+
 /** Moves a waitlisted registration to pending when the quota allows it. */
 export async function promoteFromWaitlist(id: string): Promise<Registration> {
   const supabase = getSupabaseClient();

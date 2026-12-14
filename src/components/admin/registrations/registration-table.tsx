@@ -102,6 +102,7 @@ export function RegistrationTable({
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
           <Input
             type="text"
+            aria-label="Cari pendaftar"
             placeholder="Cari nama, kode tiket, nomor WA, email, nama tim..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -187,7 +188,12 @@ export function RegistrationTable({
           <thead className="bg-neutral-50 dark:bg-neutral-800/60 text-neutral-500 font-semibold uppercase tracking-wider border-b border-neutral-200 dark:border-neutral-800">
             <tr>
               <th className="p-3 w-10 text-center">
-                <button onClick={toggleSelectAll} className="cursor-pointer text-neutral-600 dark:text-neutral-300">
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  aria-label="Pilih semua pendaftar"
+                  className="cursor-pointer text-neutral-600 dark:text-neutral-300"
+                >
                   {selectedIds.length > 0 && selectedIds.length === filteredRegistrations.length ? (
                     <CheckSquare className="h-4 w-4" />
                   ) : (
@@ -250,7 +256,9 @@ export function RegistrationTable({
                     {/* Checkbox */}
                     <td className="p-3 text-center">
                       <button
+                        type="button"
                         onClick={() => toggleSelectRow(reg.id)}
+                        aria-label={`Pilih pendaftar ${formatTicketCode(reg.code)}`}
                         className="cursor-pointer text-neutral-600 dark:text-neutral-300"
                       >
                         {isSelected ? (
@@ -370,6 +378,7 @@ export function RegistrationTable({
                           size="sm"
                           onClick={() => openDetail(reg)}
                           title="Lihat Detail & Bukti"
+                          aria-label={`Lihat detail ${formatTicketCode(reg.code)}`}
                           className="h-7 w-7 p-0"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -419,6 +428,7 @@ export function RegistrationTable({
                             size="sm"
                             onClick={() => handleVerify(reg)}
                             title="Verifikasi"
+                            aria-label={`Verifikasi ${formatTicketCode(reg.code)}`}
                             className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -454,6 +464,7 @@ export function RegistrationTable({
                             size="sm"
                             onClick={() => openRejectModal(reg.id)}
                             title="Tolak Pendaftaran"
+                            aria-label={`Tolak ${formatTicketCode(reg.code)}`}
                             className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40"
                           >
                             <XCircle className="h-3.5 w-3.5" />
@@ -466,6 +477,7 @@ export function RegistrationTable({
                           size="sm"
                           onClick={() => handleDelete(reg.id, formatTicketCode(reg.code))}
                           title="Hapus"
+                          aria-label={`Hapus ${formatTicketCode(reg.code)}`}
                           disabled={!canEdit}
                           className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
                         >
@@ -487,6 +499,7 @@ export function RegistrationTable({
           <div className="flex items-center gap-2">
             <span>Baris per halaman:</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
               className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"

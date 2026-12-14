@@ -6,6 +6,7 @@ import {
   getEventById,
   getRegistrationsByEvent,
   updateRegistrationStatus,
+  bulkUpdateRegistrationStatus,
   updateRegistrationData,
   deleteRegistration,
   promoteFromWaitlist,
@@ -479,12 +480,7 @@ function EventRegistrationsContent({
         try {
           await applyChange(
             patchRows(selectedIds, { status: 'verified', admin_note: 'Verifikasi masal' }),
-            () =>
-              Promise.all(
-                selectedIds.map((id) =>
-                  updateRegistrationStatus(id, 'verified', 'Verifikasi masal')
-                )
-              )
+            () => bulkUpdateRegistrationStatus(selectedIds, 'verified', 'Verifikasi masal')
           );
           setSelectedIds([]);
           toast({
@@ -519,10 +515,7 @@ function EventRegistrationsContent({
                 admin_note: note,
                 verified_at: undefined,
               }),
-              () =>
-                Promise.all(
-                  selectedIds.map((id) => updateRegistrationStatus(id, 'pending', note))
-                )
+              () => bulkUpdateRegistrationStatus(selectedIds, 'pending', note)
             );
             setSelectedIds([]);
             toast({
@@ -556,7 +549,7 @@ function EventRegistrationsContent({
           try {
             await applyChange(
               patchRows(selectedIds, { status: 'rejected', admin_note: note, verified_at: undefined }),
-              () => Promise.all(selectedIds.map((id) => updateRegistrationStatus(id, 'rejected', note)))
+              () => bulkUpdateRegistrationStatus(selectedIds, 'rejected', note)
             );
             setSelectedIds([]);
             toast({

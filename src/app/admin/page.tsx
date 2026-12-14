@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { getAllEvents, getAllRegistrations } from '@/lib/store';
+import { getAllEvents } from '@/lib/store';
 import { formatRupiah, formatIndoDate } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { useOrg } from '@/components/admin/org-context';
-import { EventItem, Registration } from '@/types';
+import { EventItem } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -26,26 +26,25 @@ export default function AdminDashboardPage() {
   const currentUserId = session?.user?.id;
 
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
-  const [allRegistrations, setAllRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewScope, setViewScope] = useState<'mine' | 'all'>('mine');
 
   useEffect(() => {
+    let cancelled = false;
     async function loadDashboard() {
       try {
-        const [evts, regs] = await Promise.all([
-          getAllEvents(),
-          getAllRegistrations(),
-        ]);
-        setAllEvents(evts);
-        setAllRegistrations(regs);
+        const evts = await getAllEvents();
+        if (!cancelled) setAllEvents(evts);
       } catch (err) {
         logger.error('admin', 'Failed loading dashboard stats:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadDashboard();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Filter scoped events by organizer
@@ -56,16 +55,11 @@ export default function AdminDashboardPage() {
         e.organization_id ? e.organization_id === activeOrg?.id : e.created_by === currentUserId
       );
 
-  const scopedEventIds = new Set(events.map((e) => e.id));
-  const registrations = allRegistrations.filter((r) => scopedEventIds.has(r.event_id));
-
-  // Compute Overall Statistics
-  const totalRegistrations = registrations.length;
-  const verifiedCount = registrations.filter((r) => r.status === 'verified').length;
-  const pendingCount = registrations.filter((r) => r.status === 'pending').length;
-  const totalRevenue = registrations
-    .filter((r) => r.status === 'verified')
-    .reduce((sum, r) => sum + (r.total_amount || 0), 0);
+  // Compute Overall Statistics directly from server-aggregated event stats (avoids downloading all registration rows)
+  const totalRegistrations = events.reduce((sum, e) => sum + (e.total_registrations || 0), 0);
+  const verifiedCount = events.reduce((sum, e) => sum + (e.verified_registrations || 0), 0);
+  const pendingCount = events.reduce((sum, e) => sum + (e.pending_registrations || 0), 0);
+  const totalRevenue = events.reduce((sum, e) => sum + (e.total_revenue || 0), 0);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
