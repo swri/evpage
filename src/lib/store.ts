@@ -616,7 +616,11 @@ export async function updateRegistrationStatus(
   if (supabase) {
     const payload: Record<string, unknown> = { status };
     if (admin_note !== undefined) payload.admin_note = admin_note;
-    if (status === 'verified') payload.verified_at = new Date().toISOString();
+    if (status === 'verified') {
+      payload.verified_at = new Date().toISOString();
+    } else {
+      payload.verified_at = null;
+    }
     const { data, error } = await supabase
       .from('registrations')
       .update(payload)
@@ -647,7 +651,7 @@ export async function updateRegistrationStatus(
     ...allRegs[index],
     status,
     admin_note: admin_note !== undefined ? admin_note : allRegs[index].admin_note,
-    verified_at: status === 'verified' ? now : allRegs[index].verified_at
+    verified_at: status === 'verified' ? now : undefined
   };
 
   allRegs[index] = updated;

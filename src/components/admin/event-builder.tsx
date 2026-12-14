@@ -20,6 +20,7 @@ import { InfoCardId, resolveCardOrder } from '@/lib/info-cards';
 import { useOrg } from '@/components/admin/org-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-context';
 import {
   Save,
@@ -157,31 +158,37 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
     if (typeModule.templateId) applyTemplate(typeModule.templateId);
   };
 
-  // Load a built-in template
+  // Load a built-in template (gated by ConfirmDialog)
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const pendingTemplate = pendingTemplateId
+    ? BUILT_IN_TEMPLATES.find((t) => t.id === pendingTemplateId) ?? null
+    : null;
+
   const applyTemplate = (templateId: string) => {
     const tpl = BUILT_IN_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
-    if (
-      confirm(
-        `Terapkan template "${tpl.name}"? Ini akan memperbarui judul, harga, dan susunan field form Anda.`
-      )
-    ) {
-      if (tpl.template.title) setTitle(tpl.template.title);
-      if (tpl.template.description) setDescription(tpl.template.description);
-      if (tpl.template.price_type) setPriceType(tpl.template.price_type);
-      if (tpl.template.price_amount !== undefined) setPriceAmount(tpl.template.price_amount);
-      if (tpl.template.quota) setQuota(tpl.template.quota);
-      if (tpl.template.prefix_code) setPrefixCode(tpl.template.prefix_code);
-      if (tpl.template.form_schema) {
-        setFields(tpl.template.form_schema);
-        setSelectedFieldIndex(0);
-      }
-      toast({
-        type: 'info',
-        title: 'Template Diterapkan',
-        message: `Template "${tpl.name}" berhasil dimuat ke editor.`,
-      });
+    setPendingTemplateId(templateId);
+  };
+
+  const confirmApplyTemplate = () => {
+    if (!pendingTemplate) return;
+    if (pendingTemplate.template.title) setTitle(pendingTemplate.template.title);
+    if (pendingTemplate.template.description) setDescription(pendingTemplate.template.description);
+    if (pendingTemplate.template.price_type) setPriceType(pendingTemplate.template.price_type);
+    if (pendingTemplate.template.price_amount !== undefined)
+      setPriceAmount(pendingTemplate.template.price_amount);
+    if (pendingTemplate.template.quota) setQuota(pendingTemplate.template.quota);
+    if (pendingTemplate.template.prefix_code) setPrefixCode(pendingTemplate.template.prefix_code);
+    if (pendingTemplate.template.form_schema) {
+      setFields(pendingTemplate.template.form_schema);
+      setSelectedFieldIndex(0);
     }
+    toast({
+      type: 'info',
+      title: 'Template Diterapkan',
+      message: `Template "${pendingTemplate.name}" berhasil dimuat ke editor.`,
+    });
+    setPendingTemplateId(null);
   };
 
   // Form Field Actions
@@ -583,6 +590,25 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
           setActiveTab={setActiveTab}
         />
       )}
+
+      <ConfirmDialog
+        open={!!pendingTemplate}
+        onOpenChange={(open) => !open && setPendingTemplateId(null)}
+        title="Terapkan Template Event"
+        description={
+          pendingTemplate ? (
+            <>
+              Terapkan template <strong>{pendingTemplate.name}</strong>? Ini akan memperbarui judul,
+              harga, dan susunan field form Anda saat ini.
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Ya, Terapkan Template"
+        variant="warning"
+        onConfirm={confirmApplyTemplate}
+      />
     </div>
   );
 }

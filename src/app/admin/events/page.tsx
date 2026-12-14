@@ -11,6 +11,7 @@ import { useOrg } from '@/components/admin/org-context';
 import { EventItem } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog, type ConfirmDialogVariant } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-context';
 import {
   CalendarDays,
@@ -30,6 +31,25 @@ export default function AdminEventsPage() {
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewScope, setViewScope] = useState<'mine' | 'all'>('mine');
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: React.ReactNode;
+    confirmLabel: string;
+    variant: ConfirmDialogVariant;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const runConfirmed = async () => {
+    if (!confirmState) return;
+    setConfirmBusy(true);
+    try {
+      await confirmState.onConfirm();
+      setConfirmState(null);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
 
   // Initial load shows the skeleton; refreshes after an action update in place
   const loadData = async () => {
@@ -67,46 +87,68 @@ export default function AdminEventsPage() {
         e.organization_id ? e.organization_id === activeOrg?.id : e.created_by === currentUserId
       );
 
-  const handleDuplicate = async (id: string, title: string) => {
-    try {
-      await duplicateEvent(id, currentUserId);
-      refreshPublicPages(allEvents.find((e) => e.id === id)?.slug);
-      toast({
-        type: 'success',
-        title: 'Event Berhasil Diduplikasi',
-        message: `Salinan "${title}" telah dibuat dengan status Draft.`,
-      });
-      await loadData();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gagal menduplikasi event';
-      toast({
-        type: 'error',
-        message,
-      });
-    }
+  const handleDuplicate = (id: string, title: string) => {
+    setConfirmState({
+      title: 'Duplikasi Event',
+      description: (
+        <>
+          Buat salinan baru dari event <strong>{title}</strong>? Salinan akan disimpan dengan status{' '}
+          <strong>Draft</strong> tanpa menyalin data pendaftar.
+        </>
+      ),
+      confirmLabel: 'Ya, Duplikat',
+      variant: 'default',
+      onConfirm: async () => {
+        try {
+          await duplicateEvent(id, currentUserId);
+          refreshPublicPages(allEvents.find((e) => e.id === id)?.slug);
+          toast({
+            type: 'success',
+            title: 'Event Berhasil Diduplikasi',
+            message: `Salinan "${title}" telah dibuat dengan status Draft.`,
+          });
+          await loadData();
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Gagal menduplikasi event';
+          toast({
+            type: 'error',
+            message,
+          });
+        }
+      },
+    });
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus event "${title}"? Seluruh data pendaftar terkait juga akan dihapus.`)) {
-      return;
-    }
-
-    try {
-      // Also removes the event's payment-proof files from Storage
-      await deleteEventWithFiles(id);
-      refreshPublicPages(allEvents.find((e) => e.id === id)?.slug);
-      toast({
-        type: 'info',
-        message: `Event "${title}" berhasil dihapus.`,
-      });
-      await loadData();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gagal menghapus event';
-      toast({
-        type: 'error',
-        message,
-      });
-    }
+  const handleDelete = (id: string, title: string) => {
+    setConfirmState({
+      title: 'Hapus Event Permanen',
+      description: (
+        <>
+          Apakah Anda yakin ingin menghapus event <strong>{title}</strong>? Seluruh data pendaftar
+          dan bukti pembayaran terkait juga akan dihapus secara permanen.
+        </>
+      ),
+      confirmLabel: 'Ya, Hapus Event',
+      variant: 'destructive',
+      onConfirm: async () => {
+        try {
+          // Also removes the event's payment-proof files from Storage
+          await deleteEventWithFiles(id);
+          refreshPublicPages(allEvents.find((e) => e.id === id)?.slug);
+          toast({
+            type: 'info',
+            message: `Event "${title}" berhasil dihapus.`,
+          });
+          await loadData();
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Gagal menghapus event';
+          toast({
+            type: 'error',
+            message,
+          });
+        }
+      },
+    });
   };
 
   return (
@@ -293,6 +335,17 @@ export default function AdminEventsPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!confirmState}
+        onOpenChange={(open) => !open && setConfirmState(null)}
+        title={confirmState?.title || 'Konfirmasi'}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        isLoading={confirmBusy}
+        onConfirm={runConfirmed}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Building2, CalendarX, HardDrive, MailX, ShieldAlert, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog, type ConfirmDialogVariant } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-context';
 import { useOrg } from '@/components/admin/org-context';
 import {
@@ -33,6 +34,13 @@ export default function PlatformPage() {
   const [orphans, setOrphans] = useState<OrphanProof[]>([]);
   const [busy, setBusy] = useState(false);
   const [onlyFinished, setOnlyFinished] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: React.ReactNode;
+    confirmLabel: string;
+    variant: ConfirmDialogVariant;
+    action: () => Promise<string>;
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,8 +62,7 @@ export default function PlatformPage() {
     return (id?: string | null) => (id && map.get(id)) || '—';
   }, [overview]);
 
-  const run = async (action: () => Promise<string>, confirmMessage?: string) => {
-    if (confirmMessage && !confirm(confirmMessage)) return;
+  const executeAction = async (action: () => Promise<string>) => {
     setBusy(true);
     try {
       toast({ type: 'success', message: await action() });
@@ -66,6 +73,16 @@ export default function PlatformPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const run = (
+    action: () => Promise<string>,
+    confirmMessage: string,
+    title = 'Konfirmasi Tindakan',
+    confirmLabel = 'Ya, Hapus',
+    variant: ConfirmDialogVariant = 'destructive'
+  ) => {
+    setConfirmState({ title, description: confirmMessage, confirmLabel, variant, action });
   };
 
   if (orgLoading) return <AdminPageSkeleton />;
@@ -113,7 +130,13 @@ export default function PlatformPage() {
             variant="outline"
             className="mt-3"
             disabled={busy || orphans.length === 0}
-            onClick={() => run(async () => `${(await removeOrphanProofs()).removed} file yatim dihapus`)}
+            onClick={() =>
+              run(
+                async () => `${(await removeOrphanProofs()).removed} file yatim dihapus`,
+                `Hapus permanen ${orphans.length} file yatim (${formatBytes(orphanBytes)}) dari penyimpanan?`,
+                'Hapus Semua File Yatim'
+              )
+            }
           >
             Hapus semua file yatim
           </Button>
@@ -129,7 +152,13 @@ export default function PlatformPage() {
             variant="outline"
             className="mt-3"
             disabled={busy || overview.expired_invitations === 0}
-            onClick={() => run(async () => `${await purgeExpiredInvitations()} undangan dihapus`)}
+            onClick={() =>
+              run(
+                async () => `${await purgeExpiredInvitations()} undangan dihapus`,
+                `Hapus permanen ${overview.expired_invitations} undangan kedaluwarsa?`,
+                'Hapus Undangan Kedaluwarsa'
+              )
+            }
           >
             Hapus undangan kedaluwarsa
           </Button>
@@ -254,6 +283,21 @@ export default function PlatformPage() {
           })}
         </ul>
       </section>
+
+      <ConfirmDialog
+        open={!!confirmState}
+        onOpenChange={(open) => !open && setConfirmState(null)}
+        title={confirmState?.title || 'Konfirmasi'}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        isLoading={busy}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          await executeAction(confirmState.action);
+          setConfirmState(null);
+        }}
+      />
     </div>
   );
 }

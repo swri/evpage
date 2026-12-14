@@ -9,6 +9,7 @@ export interface RegistrationStatsData {
   total: number;
   verified: number;
   pending: number;
+  unpaid: number;
   rejected: number;
   waitlisted: number;
   checkedIn: number;

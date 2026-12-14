@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { AdminPageSkeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog, type ConfirmDialogVariant } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-context';
 import { useOrg } from '@/components/admin/org-context';
 import {
@@ -40,6 +41,13 @@ export default function OrganizationPage() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<Exclude<OrgRole, 'owner'>>('member');
   const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: React.ReactNode;
+    confirmLabel: string;
+    variant: ConfirmDialogVariant;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const isManager = canManageOrg(activeOrg?.role) || !!session?.user.is_platform_admin;
 
@@ -168,12 +176,25 @@ export default function OrganizationPage() {
                           aria-label={`Peran ${m.email || m.user_id}`}
                           value={m.role}
                           disabled={busy}
-                          onChange={(e) =>
-                            run(
-                              () => changeMemberRole(activeOrg.id, m.user_id, e.target.value as OrgRole, session),
-                              'Peran diperbarui'
-                            )
-                          }
+                          onChange={(e) => {
+                            const nextRole = e.target.value as OrgRole;
+                            setConfirmState({
+                              title: 'Ubah Peran Anggota',
+                              description: (
+                                <>
+                                  Ubah peran <strong>{m.full_name || m.email || m.user_id}</strong> menjadi{' '}
+                                  <strong>{ROLE_LABELS[nextRole]}</strong>?
+                                </>
+                              ),
+                              confirmLabel: 'Ya, Ubah Peran',
+                              variant: 'warning',
+                              onConfirm: () =>
+                                run(
+                                  () => changeMemberRole(activeOrg.id, m.user_id, nextRole, session),
+                                  'Peran diperbarui'
+                                ),
+                            });
+                          }}
                           className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-800"
                         >
                           {(Object.keys(ROLE_LABELS) as OrgRole[]).map((r) => (
@@ -192,8 +213,26 @@ export default function OrganizationPage() {
                           disabled={busy}
                           aria-label={isSelf ? 'Keluar dari organisasi' : `Keluarkan ${m.email || m.user_id}`}
                           onClick={() => {
-                            if (!confirm(isSelf ? 'Keluar dari organisasi ini?' : 'Keluarkan anggota ini?')) return;
-                            run(() => removeMember(activeOrg.id, m.user_id, session), isSelf ? 'Anda keluar dari organisasi' : 'Anggota dikeluarkan');
+                            setConfirmState({
+                              title: isSelf ? 'Keluar dari Organisasi' : 'Keluarkan Anggota',
+                              description: isSelf ? (
+                                <>
+                                  Yakin ingin keluar dari organisasi <strong>{activeOrg.name}</strong>?
+                                </>
+                              ) : (
+                                <>
+                                  Yakin ingin mengeluarkan <strong>{m.full_name || m.email || m.user_id}</strong> dari
+                                  organisasi ini?
+                                </>
+                              ),
+                              confirmLabel: isSelf ? 'Ya, Keluar' : 'Ya, Keluarkan',
+                              variant: 'destructive',
+                              onConfirm: () =>
+                                run(
+                                  () => removeMember(activeOrg.id, m.user_id, session),
+                                  isSelf ? 'Anda keluar dari organisasi' : 'Anggota dikeluarkan'
+                                ),
+                            });
                           }}
                         >
                           <UserMinus className="h-3.5 w-3.5" />
@@ -255,7 +294,20 @@ export default function OrganizationPage() {
                         variant="ghost"
                         size="sm"
                         aria-label={`Batalkan undangan ${inv.email}`}
-                        onClick={() => run(() => revokeInvitation(inv.id, session), 'Undangan dibatalkan')}
+                        onClick={() =>
+                          setConfirmState({
+                            title: 'Batalkan Undangan',
+                            description: (
+                              <>
+                                Batalkan undangan untuk <strong>{inv.email}</strong>?
+                              </>
+                            ),
+                            confirmLabel: 'Ya, Batalkan',
+                            variant: 'destructive',
+                            onConfirm: () =>
+                              run(() => revokeInvitation(inv.id, session), 'Undangan dibatalkan'),
+                          })
+                        }
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -291,6 +343,21 @@ export default function OrganizationPage() {
           </Button>
         </form>
       </section>
+
+      <ConfirmDialog
+        open={!!confirmState}
+        onOpenChange={(open) => !open && setConfirmState(null)}
+        title={confirmState?.title || 'Konfirmasi'}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        isLoading={busy}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          await confirmState.onConfirm();
+          setConfirmState(null);
+        }}
+      />
     </div>
   );
 }

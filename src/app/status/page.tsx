@@ -8,6 +8,7 @@ import { formatRupiah, formatIndoDate, formatTicketCode, formatEventDateTime } f
 import { downloadTicketImage } from '@/lib/ticket-canvas';
 import { logger } from '@/lib/logger';
 import { RegistrationStatusResult, OrganizationSettings } from '@/types';
+import { isRegistrationUnpaid } from '@/lib/registration-status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -166,10 +167,20 @@ function StatusContent() {
                     </Badge>
                   )}
                   {result.status === 'pending' && (
-                    <Badge variant="warning" className="px-3 py-1 text-xs gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      Menunggu Verifikasi
-                    </Badge>
+                    isRegistrationUnpaid(result) ? (
+                      <Badge
+                        variant="outline"
+                        className="px-3 py-1 text-xs gap-1 border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        Belum Bayar
+                      </Badge>
+                    ) : (
+                      <Badge variant="warning" className="px-3 py-1 text-xs gap-1">
+                        <Clock className="h-3.5 w-3.5" />
+                        Menunggu Verifikasi
+                      </Badge>
+                    )
                   )}
                   {result.status === 'waitlisted' && (
                     <Badge variant="info" className="px-3 py-1 text-xs gap-1">
@@ -240,15 +251,27 @@ function StatusContent() {
 
               {/* Status Notice for non-verified registrations */}
               {result.status === 'pending' && (
-                <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                  <div className="font-semibold mb-1 flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-amber-600" />
-                    <span>Status: Menunggu Verifikasi Panitia</span>
+                isRegistrationUnpaid(result) ? (
+                  <div className="rounded-lg border border-orange-200/80 bg-orange-50/70 p-4 text-xs text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200">
+                    <div className="font-semibold mb-1 flex items-center gap-1.5">
+                      <Clock className="h-4 w-4 text-orange-600" />
+                      <span>Status: Belum Bayar / Menunggu Pembayaran</span>
+                    </div>
+                    <p className="text-orange-800 dark:text-orange-300 leading-relaxed">
+                      Pembayaran pendaftaran Anda belum terkonfirmasi oleh panitia. Silakan lakukan pembayaran dan kirim bukti transfer ke panitia melalui WhatsApp di bawah ini agar E-Tiket dapat segera diaktifkan.
+                    </p>
                   </div>
-                  <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
-                    Pembayaran dan berkas pendaftaran Anda sedang ditinjau oleh panitia. E-Tiket resmi dengan kode QR masuk akan otomatis aktif di halaman ini setelah verifikasi disetujui.
-                  </p>
-                </div>
+                ) : (
+                  <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                    <div className="font-semibold mb-1 flex items-center gap-1.5">
+                      <Clock className="h-4 w-4 text-amber-600" />
+                      <span>Status: Menunggu Verifikasi Panitia</span>
+                    </div>
+                    <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                      Pembayaran dan berkas pendaftaran Anda sedang ditinjau oleh panitia. E-Tiket resmi dengan kode QR masuk akan otomatis aktif di halaman ini setelah verifikasi disetujui.
+                    </p>
+                  </div>
+                )
               )}
 
               {result.status === 'waitlisted' && (

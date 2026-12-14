@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PaymentProofPreview } from '@/components/admin/payment-proof-preview';
 import { formatIndoDate, formatRupiah, formatTicketCode } from '@/lib/utils';
+import { DEFAULT_UNPAID_NOTE, isDefaultUnpaidNote, isRegistrationUnpaid } from '@/lib/registration-status';
 import { Save, MessageSquare, ExternalLink, Edit, FileText } from 'lucide-react';
 
 interface RegistrationDrawerProps {
@@ -67,21 +68,34 @@ export function RegistrationDrawer({
               <h2 className="text-xl font-bold font-mono text-neutral-900 dark:text-neutral-100">
                 {formatTicketCode(activeDetailReg.code)}
               </h2>
-              <Badge
-                variant={
-                  activeDetailReg.status === 'verified'
-                    ? 'success'
+              {activeDetailReg.status === 'pending' && isRegistrationUnpaid(activeDetailReg) ? (
+                <Badge
+                  variant="outline"
+                  className="border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                >
+                  Belum Bayar
+                </Badge>
+              ) : (
+                <Badge
+                  variant={
+                    activeDetailReg.status === 'verified'
+                      ? 'success'
+                      : activeDetailReg.status === 'pending'
+                      ? 'warning'
+                      : activeDetailReg.status === 'waitlisted'
+                      ? 'info'
+                      : 'destructive'
+                  }
+                >
+                  {activeDetailReg.status === 'verified'
+                    ? 'Terverifikasi'
                     : activeDetailReg.status === 'pending'
-                    ? 'warning'
-                    : 'destructive'
-                }
-              >
-                {activeDetailReg.status === 'verified'
-                  ? 'Terverifikasi'
-                  : activeDetailReg.status === 'pending'
-                  ? 'Menunggu'
-                  : 'Ditolak'}
-              </Badge>
+                    ? 'Menunggu'
+                    : activeDetailReg.status === 'waitlisted'
+                    ? 'Daftar Tunggu'
+                    : 'Ditolak'}
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-neutral-500 mt-1">
               Didaftarkan pada: {formatIndoDate(activeDetailReg.created_at, true)}
@@ -98,25 +112,58 @@ export function RegistrationDrawer({
               Perbarui Status & Catatan
             </div>
 
-            <div className="flex items-center gap-2">
-              {(['verified', 'pending', 'rejected'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setDrawerStatus(st)}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer border ${
-                    drawerStatus === st
-                      ? st === 'verified'
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : st === 'pending'
-                        ? 'bg-amber-600 text-white border-amber-600'
-                        : 'bg-red-600 text-white border-red-600'
-                      : 'bg-white text-neutral-700 border-neutral-300 dark:bg-neutral-900 dark:text-neutral-300 dark:border-neutral-700'
-                  }`}
-                >
-                  {st === 'verified' ? 'Verifikasi' : st === 'pending' ? 'Menunggu' : 'Tolak'}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  { key: 'verified', label: 'Verifikasi', status: 'verified' as RegistrationStatus },
+                  { key: 'pending', label: 'Menunggu', status: 'pending' as RegistrationStatus },
+                  ...(activeDetailReg.total_amount > 0
+                    ? [{ key: 'unpaid', label: 'Belum Bayar', status: 'pending' as RegistrationStatus }]
+                    : []),
+                  { key: 'rejected', label: 'Tolak', status: 'rejected' as RegistrationStatus },
+                ] as const
+              ).map((item) => {
+                const isUnpaidSelected =
+                  drawerStatus === 'pending' &&
+                  activeDetailReg.total_amount > 0 &&
+                  isDefaultUnpaidNote(drawerNote);
+                const active =
+                  item.key === 'unpaid'
+                    ? isUnpaidSelected
+                    : item.key === 'pending'
+                    ? drawerStatus === 'pending' && !isUnpaidSelected
+                    : drawerStatus === item.status;
+
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setDrawerStatus(item.status);
+                      if (item.key === 'unpaid') {
+                        if (!isDefaultUnpaidNote(drawerNote)) {
+                          setDrawerNote(DEFAULT_UNPAID_NOTE);
+                        }
+                      } else if (item.key === 'pending' && isDefaultUnpaidNote(drawerNote)) {
+                        setDrawerNote('');
+                      }
+                    }}
+                    className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-colors cursor-pointer border ${
+                      active
+                        ? item.key === 'verified'
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : item.key === 'unpaid'
+                          ? 'bg-orange-600 text-white border-orange-600'
+                          : item.key === 'pending'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-red-600 text-white border-red-600'
+                        : 'bg-white text-neutral-700 border-neutral-300 dark:bg-neutral-900 dark:text-neutral-300 dark:border-neutral-700'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div>

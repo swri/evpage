@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PaymentProofThumb } from '@/components/admin/payment-proof-preview';
 import { formatIndoDate, formatRupiah, formatTicketCode } from '@/lib/utils';
+import { isRegistrationUnpaid } from '@/lib/registration-status';
 import { RegistrationStatsData } from './registration-stats';
 import {
   Search,
@@ -19,7 +20,10 @@ import {
   Trash2,
   UserCheck,
   ArrowUpCircle,
+  RotateCcw,
 } from 'lucide-react';
+
+export type RegistrationStatusFilter = 'all' | 'unpaid' | RegistrationStatus;
 
 const BADGE_IN = 'animate-in fade-in zoom-in-95';
 
@@ -27,8 +31,8 @@ interface RegistrationTableProps {
   loading: boolean;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  statusFilter: 'all' | RegistrationStatus;
-  setStatusFilter: (status: 'all' | RegistrationStatus) => void;
+  statusFilter: RegistrationStatusFilter;
+  setStatusFilter: (status: RegistrationStatusFilter) => void;
   stats: RegistrationStatsData;
   selectedIds: string[];
   toggleSelectAll: () => void;
@@ -44,12 +48,14 @@ interface RegistrationTableProps {
   canCheckIn: boolean;
   canEdit: boolean;
   openDetail: (reg: Registration) => void;
-  handleVerify: (id: string) => void;
+  handleVerify: (reg: Registration) => void;
+  handleMarkUnpaid: (reg: Registration) => void;
   openRejectModal: (id: string) => void;
-  handlePromote: (id: string) => void;
+  handlePromote: (reg: Registration) => void;
   handleCheckIn: (reg: Registration) => void;
   handleDelete: (id: string, code: string) => void;
   handleBulkVerify: () => void;
+  handleBulkMarkUnpaid: () => void;
   handleBulkReject: () => void;
   setSelectedIds: (ids: string[]) => void;
   generateRegistrantWALink: (reg: Registration) => string;
@@ -77,11 +83,13 @@ export function RegistrationTable({
   canEdit,
   openDetail,
   handleVerify,
+  handleMarkUnpaid,
   openRejectModal,
   handlePromote,
   handleCheckIn,
   handleDelete,
   handleBulkVerify,
+  handleBulkMarkUnpaid,
   handleBulkReject,
   setSelectedIds,
   generateRegistrantWALink,
@@ -103,7 +111,7 @@ export function RegistrationTable({
 
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['all', 'pending', 'verified', 'waitlisted', 'rejected'] as const).map((st) => (
+          {(['all', 'unpaid', 'pending', 'verified', 'waitlisted', 'rejected'] as const).map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -115,6 +123,8 @@ export function RegistrationTable({
             >
               {st === 'all'
                 ? `Semua (${stats.total})`
+                : st === 'unpaid'
+                ? `Belum Bayar (${stats.unpaid})`
                 : st === 'pending'
                 ? `Menunggu (${stats.pending})`
                 : st === 'verified'
@@ -129,11 +139,11 @@ export function RegistrationTable({
 
       {/* Bulk Actions Banner (appears when items are selected) */}
       {selectedIds.length > 0 && canVerify && (
-        <div className="flex items-center justify-between rounded-lg bg-neutral-100 px-4 py-2.5 dark:bg-neutral-800 animate-in fade-in">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-100 px-4 py-2.5 dark:bg-neutral-800 animate-in fade-in">
           <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
             {selectedIds.length} pendaftar dipilih
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -142,6 +152,15 @@ export function RegistrationTable({
             >
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
               Verifikasi Terpilih
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBulkMarkUnpaid}
+              className="h-7 text-xs text-amber-700 border-amber-300 hover:bg-amber-50 dark:text-amber-400 dark:border-amber-700 dark:hover:bg-amber-950/40"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1" />
+              Tandai Belum Bayar
             </Button>
             <Button
               size="sm"
@@ -297,9 +316,18 @@ export function RegistrationTable({
                         </Badge>
                       )}
                       {reg.status === 'pending' && (
-                        <Badge variant="warning" className={BADGE_IN}>
-                          Menunggu
-                        </Badge>
+                        isRegistrationUnpaid(reg) ? (
+                          <Badge
+                            variant="outline"
+                            className={`${BADGE_IN} border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300`}
+                          >
+                            Belum Bayar
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning" className={BADGE_IN}>
+                            Menunggu
+                          </Badge>
+                        )
                       )}
                       {reg.status === 'rejected' && (
                         <Badge variant="destructive" className={BADGE_IN}>
@@ -342,7 +370,7 @@ export function RegistrationTable({
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handlePromote(reg.id)}
+                            onClick={() => handlePromote(reg)}
                             title="Pindahkan dari daftar tunggu"
                             aria-label={`Pindahkan ${formatTicketCode(reg.code)} dari daftar tunggu`}
                             className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
@@ -379,11 +407,33 @@ export function RegistrationTable({
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleVerify(reg.id)}
+                            onClick={() => handleVerify(reg)}
                             title="Verifikasi"
                             className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+
+                        {/* Quick Revert / Mark Unpaid (Bayar Nanti) */}
+                        {reg.status !== 'waitlisted' && !isRegistrationUnpaid(reg) && canVerify && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleMarkUnpaid(reg)}
+                            title={
+                              reg.total_amount > 0
+                                ? 'Kembalikan ke Belum Bayar (Bayar Nanti)'
+                                : 'Kembalikan ke Menunggu Verifikasi'
+                            }
+                            aria-label={
+                              reg.total_amount > 0
+                                ? `Kembalikan ${formatTicketCode(reg.code)} ke Belum Bayar`
+                                : `Kembalikan ${formatTicketCode(reg.code)} ke Menunggu`
+                            }
+                            className="h-7 w-7 p-0 text-orange-600 hover:text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-950/40"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
                           </Button>
                         )}
 
