@@ -1,9 +1,9 @@
 // Spreadsheet apps evaluate CSV cells starting with these characters as
 // formulas (CSV/formula injection, OWASP). Participant input is untrusted.
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+const FORMULA_TRIGGER = /^\s*[=+\-@\t\r]/;
 
 export function sanitizeCsvCell<T>(value: T): T | string {
-  if (typeof value !== 'string' || value === '-' || !FORMULA_TRIGGER.test(value)) {
+  if (typeof value !== 'string' || value.trim() === '-' || !FORMULA_TRIGGER.test(value)) {
     return value;
   }
   return `'${value}`;
@@ -25,7 +25,8 @@ export function generateCsv(rows: Record<string, unknown>[]): string {
   const headers = Object.keys(rows[0]);
   const escapeCell = (val: unknown): string => {
     if (val === null || val === undefined) return '';
-    const str = String(val);
+    const safe = sanitizeCsvCell(String(val));
+    const str = String(safe);
     if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
       return `"${str.replace(/"/g, '""')}"`;
     }
@@ -66,7 +67,7 @@ export async function downloadExcel(
   const writeXlsxFile = (await import('write-excel-file/browser')).default;
   const headers = Object.keys(rows[0]);
   const headerRow = headers.map((h) => ({
-    value: h,
+    value: String(sanitizeCsvCell(h)),
     fontWeight: 'bold' as const,
   }));
 
@@ -83,7 +84,7 @@ export async function downloadExcel(
         return { value: val, type: Date };
       }
       return {
-        value: val === null || val === undefined ? '-' : String(val),
+        value: val === null || val === undefined ? '-' : String(sanitizeCsvCell(String(val))),
         type: String,
       };
     })

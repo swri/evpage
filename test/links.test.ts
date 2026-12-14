@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isHttpUrl, linkifyText, locationHref, formatDescriptionText } from '../src/lib/links.ts';
+import {
+  isHttpUrl,
+  linkifyText,
+  locationHref,
+  formatDescriptionText,
+  sanitizeAttachmentUrl,
+  isSafeImageAttachmentUrl,
+} from '../src/lib/links.ts';
 
 test('linkifyText turns http(s) URLs into links and keeps the rest as text', () => {
   const segs = linkifyText('Lokasi:\n\nhttps://maps.app.goo.gl/MQu7pAP48o5MG9B28');
@@ -67,4 +74,23 @@ test('formatDescriptionText keeps non-matching asterisks as plain text', () => {
 
 test('formatDescriptionText handles empty string', () => {
   assert.deepEqual(formatDescriptionText(''), []);
+});
+
+test('sanitizeAttachmentUrl allows https/http and safe base64 image/pdf, blocks XSS schemes', () => {
+  assert.equal(sanitizeAttachmentUrl('https://cdn.example.com/file.pdf'), 'https://cdn.example.com/file.pdf');
+  assert.equal(sanitizeAttachmentUrl('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
+  assert.equal(sanitizeAttachmentUrl('data:application/pdf;base64,JVBERi0='), 'data:application/pdf;base64,JVBERi0=');
+  assert.equal(sanitizeAttachmentUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeAttachmentUrl('  JAVASCRIPT:alert(1) '), null);
+  assert.equal(sanitizeAttachmentUrl('data:text/html;base64,PHNjcmlwdD4='), null);
+  assert.equal(sanitizeAttachmentUrl('data:image/svg+xml;base64,PHN2Zz4='), null);
+  assert.equal(sanitizeAttachmentUrl(''), null);
+  assert.equal(sanitizeAttachmentUrl(null), null);
+});
+
+test('isSafeImageAttachmentUrl only accepts safe raster images', () => {
+  assert.equal(isSafeImageAttachmentUrl('data:image/jpeg;base64,AAAA'), true);
+  assert.equal(isSafeImageAttachmentUrl('data:application/pdf;base64,AAAA', 'image/png'), false);
+  assert.equal(isSafeImageAttachmentUrl('https://cdn.example.com/a.webp'), true);
+  assert.equal(isSafeImageAttachmentUrl('https://cdn.example.com/a.svg', 'image/svg+xml'), false);
 });

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { PaymentProofPreview } from '@/components/admin/payment-proof-preview';
 import { formatIndoDate, formatRupiah, formatTicketCode } from '@/lib/utils';
 import { DEFAULT_UNPAID_NOTE, isDefaultUnpaidNote, isRegistrationUnpaid } from '@/lib/registration-status';
+import { isSafeImageAttachmentUrl, sanitizeAttachmentUrl } from '@/lib/links';
 import { Save, MessageSquare, ExternalLink, Edit, FileText } from 'lucide-react';
 
 interface RegistrationDrawerProps {
@@ -383,25 +384,20 @@ function RenderFileAnswer({ answer }: { answer: unknown }) {
 
   if (typeof answer === 'object' && answer !== null) {
     const fileObj = answer as { name?: string; url?: string; type?: string };
-    url = fileObj.url || null;
+    url = sanitizeAttachmentUrl(fileObj.url);
     name = fileObj.name || 'Berkas Terunggah';
-    isImage = !!(
-      fileObj.type?.startsWith('image/') ||
-      (url && (url.startsWith('data:image') || /\.(jpg|jpeg|png|webp)($|\?)/i.test(url)))
-    );
+    isImage = !!(url && isSafeImageAttachmentUrl(url, fileObj.type));
   } else if (typeof answer === 'string' && answer.trim()) {
     const str = answer.trim();
-    if (str.startsWith('data:image') || /\.(jpg|jpeg|png|webp)($|\?)/i.test(str)) {
-      isImage = true;
-      url = str;
-      name = 'Foto / Gambar (Format Lama)';
-    } else if (str.startsWith('data:application/pdf')) {
-      url = str;
-      name = 'Dokumen PDF (Format Lama)';
-    } else if (str.startsWith('http://') || str.startsWith('https://')) {
-      url = str;
-      name = 'Tautan Berkas';
-      isImage = /\.(jpg|jpeg|png|webp)($|\?)/i.test(str);
+    const safeUrl = sanitizeAttachmentUrl(str);
+    if (safeUrl) {
+      url = safeUrl;
+      isImage = isSafeImageAttachmentUrl(safeUrl);
+      name = isImage
+        ? 'Foto / Gambar (Format Lama)'
+        : safeUrl.startsWith('data:application/pdf')
+        ? 'Dokumen PDF (Format Lama)'
+        : 'Tautan Berkas';
     } else {
       return <div className="mt-0.5 text-neutral-600 dark:text-neutral-300 font-mono text-[11px] truncate">{str}</div>;
     }

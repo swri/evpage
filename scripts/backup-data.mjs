@@ -4,7 +4,7 @@
 // Usage: node scripts/backup-data.mjs [--demo]
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 
 // Load .env.local or .env if present
@@ -46,17 +46,24 @@ function getTimestamp() {
   return now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
 }
 
+const FORMULA_TRIGGER = /^\s*[=+\-@\t\r]/;
+
+function neutralizeFormula(str) {
+  if (str.trim() === '-' || !FORMULA_TRIGGER.test(str)) return str;
+  return `'${str}`;
+}
+
 function escapeCsv(val) {
   if (val === null || val === undefined) return '""';
-  if (typeof val === 'object') return `"${JSON.stringify(val).replace(/"/g, '""')}"`;
-  const str = String(val);
-  return `"${str.replace(/"/g, '""')}"`;
+  const raw = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  const safe = neutralizeFormula(raw);
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function toCsv(rows) {
   if (!rows || rows.length === 0) return '';
   const headers = Object.keys(rows[0]);
-  const headerLine = headers.map((h) => `"${h}"`).join(',');
+  const headerLine = headers.map((h) => escapeCsv(h)).join(',');
   const lines = rows.map((row) => headers.map((h) => escapeCsv(row[h])).join(','));
   return [headerLine, ...lines].join('\n');
 }
@@ -197,7 +204,12 @@ async function runBackup() {
           if (dlError) {
             console.warn(`[BACKUP] Failed downloading ${bucket}/${filePath}:`, dlError.message);
           } else if (blob) {
-            const localDest = join(bucketFolder, filePath);
+            const resolvedRoot = resolve(bucketFolder);
+            const localDest = resolve(bucketFolder, filePath);
+            if (!localDest.startsWith(resolvedRoot + sep)) {
+              console.warn(`[BACKUP] Skipping suspicious path outside backup folder: ${filePath}`);
+              continue;
+            }
             mkdirSync(dirname(localDest), { recursive: true });
             const buffer = Buffer.from(await blob.arrayBuffer());
             writeFileSync(localDest, buffer);

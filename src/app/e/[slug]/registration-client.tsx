@@ -639,7 +639,14 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
               {/* Navigation Actions */}
               <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-800">
                 <Link
-                  href={`/status?code=${encodeURIComponent(formatTicketCode(createdRegistration.code))}&phone=${encodeURIComponent(createdRegistration.contact_phone)}`}
+                  href={`/status?code=${encodeURIComponent(formatTicketCode(createdRegistration.code))}`}
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('evpage_status_prefill_phone', createdRegistration.contact_phone);
+                    } catch {
+                      // Ignore private browsing storage restrictions
+                    }
+                  }}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 shadow-2xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                   <Search className="h-3.5 w-3.5" />

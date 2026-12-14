@@ -20,7 +20,7 @@ export async function proxy(request: NextRequest) {
     rateRule = 'status';
   } else if (pathname.startsWith('/e/')) {
     rateRule = 'registration';
-  } else if (pathname === '/admin/login') {
+  } else if (pathname === '/admin/login' || pathname === '/admin/register') {
     rateRule = 'auth';
   }
 

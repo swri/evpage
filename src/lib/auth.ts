@@ -152,7 +152,8 @@ export async function registerAdmin(params: {
         full_name: nameClean,
         organization_name: orgClean || nameClean,
       },
-      token: data.session.access_token,
+      // Auth cookies are managed by @supabase/ssr; never persist the live JWT in localStorage
+      token: '',
     };
     try {
       await createOrganization(orgClean || nameClean, session);
@@ -240,7 +241,8 @@ export async function loginAdmin(
         full_name: profile.full_name || data.user.email || 'Penyelenggara',
         is_platform_admin: !!platformAdmin,
       },
-      token: data.session?.access_token || '',
+      // Auth cookies are managed by @supabase/ssr; never persist the live JWT in localStorage
+      token: '',
     };
     persistSession(session);
     return { success: true, session };

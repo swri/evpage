@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, Upload, AlertCircle, FileText, Loader2 } from 'lucide-react';
 import { storeFormAttachment } from '@/lib/form-attachments';
+import { isSafeImageAttachmentUrl, sanitizeAttachmentUrl } from '@/lib/links';
 
 interface DynamicFormFieldProps {
   field: FormField;
@@ -466,40 +467,42 @@ function FileInputField({
 
       {errorMsg && <p className="text-xs text-red-500 font-medium">{errorMsg}</p>}
 
-      {fileData && (
-        <div className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-800/50">
-          {fileData.type?.startsWith('image/') ||
-          (typeof fileData.url === 'string' &&
-            (fileData.url.startsWith('data:image') || /\.(jpg|jpeg|png|webp)($|\?)/i.test(fileData.url))) ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={fileData.url}
-              alt={fileData.name}
-              className="h-12 w-12 rounded object-cover border border-neutral-200 dark:border-neutral-700"
-            />
-          ) : (
-            <FileText className="h-8 w-8 text-neutral-500" />
-          )}
-          <div className="overflow-hidden flex-1">
-            <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
-              {fileData.name}
+      {fileData && (() => {
+        const safeUrl = sanitizeAttachmentUrl(fileData.url);
+        const showImg = !!(safeUrl && isSafeImageAttachmentUrl(safeUrl, fileData.type));
+        return (
+          <div className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-800/50">
+            {showImg && safeUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={safeUrl}
+                alt={fileData.name}
+                className="h-12 w-12 rounded object-cover border border-neutral-200 dark:border-neutral-700"
+              />
+            ) : (
+              <FileText className="h-8 w-8 text-neutral-500" />
+            )}
+            <div className="overflow-hidden flex-1">
+              <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
+                {fileData.name}
+              </div>
+              <div className="text-xs text-neutral-500">
+                {fileData.size ? `${(fileData.size / 1024).toFixed(1)} KB` : 'Berkas Terunggah'}
+              </div>
             </div>
-            <div className="text-xs text-neutral-500">
-              {fileData.size ? `${(fileData.size / 1024).toFixed(1)} KB` : 'Berkas Terunggah'}
-            </div>
+            {safeUrl && (
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 underline shrink-0"
+              >
+                Lihat
+              </a>
+            )}
           </div>
-          {fileData.url && (
-            <a
-              href={fileData.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 underline shrink-0"
-            >
-              Lihat
-            </a>
-          )}
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

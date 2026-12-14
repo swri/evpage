@@ -29,7 +29,9 @@ export default function RootError({
             Terjadi Kesalahan pada Aplikasi
           </h1>
           <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-            {error.message || 'Halaman mengalami kendala saat memuat data. Silakan coba kembali.'}
+            {process.env.NODE_ENV === 'development' && error.message
+              ? error.message
+              : 'Halaman mengalami kendala saat memuat data. Silakan coba kembali.'}
           </p>
           {error.digest && (
             <span className="mt-2 inline-block rounded bg-neutral-100 px-2 py-0.5 text-[10px] font-mono text-neutral-500 dark:bg-neutral-800">

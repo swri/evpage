@@ -62,13 +62,32 @@ function StatusContent() {
 
   useEffect(() => {
     let cancelled = false;
-    getOrganizationSettings().then((settings) => {
-      if (!cancelled) setOrgSettings(settings);
-    });
-    if (initialCode && initialPhone) {
+    getOrganizationSettings()
+      .then((settings) => {
+        if (!cancelled) setOrgSettings(settings);
+      })
+      .catch((err) => {
+        logger.error('status', 'Failed loading organization settings:', err);
+      });
+
+    let effectivePhone = initialPhone;
+    if (!effectivePhone && initialCode) {
+      try {
+        const stored = sessionStorage.getItem('evpage_status_prefill_phone');
+        if (stored) {
+          effectivePhone = stored;
+          sessionStorage.removeItem('evpage_status_prefill_phone');
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+
+    if (initialCode && effectivePhone) {
       Promise.resolve().then(() => {
         if (!cancelled) {
-          void handleSearch(initialCode, initialPhone);
+          if (!initialPhone) setPhone(effectivePhone);
+          void handleSearch(initialCode, effectivePhone);
         }
       });
     }

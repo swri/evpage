@@ -85,6 +85,30 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+const SAFE_ATTACHMENT_DATA_URL = /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/i;
+const SAFE_IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,/i;
+
+/**
+ * Validates untrusted attachment URLs before rendering in <a href> or <img src>.
+ * Blocks javascript:, data:text/html, data:image/svg+xml, and other unsafe schemes.
+ */
+export function sanitizeAttachmentUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (isHttpUrl(trimmed)) return trimmed;
+  if (SAFE_ATTACHMENT_DATA_URL.test(trimmed)) return trimmed;
+  return null;
+}
+
+/** True when a sanitized attachment URL can safely be rendered inside an <img> element. */
+export function isSafeImageAttachmentUrl(url: string, mimeType?: string): boolean {
+  if (SAFE_IMAGE_DATA_URL.test(url)) return true;
+  if (url.startsWith('data:')) return false; // reject data:application/pdf or any other data URI in <img>
+  if (mimeType && /^image\/(jpeg|png|webp)$/i.test(mimeType)) return true;
+  return /\.(jpe?g|png|webp)($|\?)/i.test(url);
+}
+
 /**
  * Where the location should open: the organizer's map link if valid,
  * otherwise a Google Maps search for the address.
