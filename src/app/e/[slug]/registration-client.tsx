@@ -92,6 +92,7 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
 
   // Form State
   const [answers, setAnswers] = useState<Record<string, unknown>>(() => initialAnswersFor(initialEvent));
+  const [paymentMode, setPaymentMode] = useState<'now' | 'later'>('now');
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
   const [paymentProofName, setPaymentProofName] = useState<string>('');
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
@@ -230,10 +231,11 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
       }
     });
 
-    // Payment proof validation if not free
-    // Waitlisted entries pay only after they get a slot
-    if (totalCost > 0 && !paymentProof && !joinsWaitlist) {
-      newErrors['payment_proof'] = 'Harap unggah bukti pembayaran transfer / QRIS.';
+    const allowPayLater =
+      (event.type_config as { allow_pay_later?: boolean } | undefined)?.allow_pay_later !== false;
+    // Payment proof validation if not free, not waitlisted, and paying now
+    if (totalCost > 0 && !paymentProof && !joinsWaitlist && (!allowPayLater || paymentMode === 'now')) {
+      newErrors['payment_proof'] = 'Harap unggah bukti pembayaran transfer / QRIS, atau pilih opsi Bayar Nanti.';
     }
 
     setErrors(newErrors);
@@ -294,7 +296,11 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
       const detectedEmail =
         (emailField && answers[emailField.id] ? String(answers[emailField.id]).trim() : '') || '-';
 
-      if (paymentProof && paymentProofFile) {
+      const allowPayLater =
+        (event.type_config as { allow_pay_later?: boolean } | undefined)?.allow_pay_later !== false;
+      const shouldUploadProof = (!allowPayLater || paymentMode === 'now') && paymentProof && paymentProofFile;
+
+      if (shouldUploadProof) {
         setSubmitStep('Mengunggah bukti pembayaran…');
         // Uploaded to private storage in Supabase mode, inline data URL in demo mode
         paymentProofPath = await storePaymentProof(event.id, paymentProofFile, paymentProof);
@@ -347,13 +353,23 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
   // WhatsApp Link for Confirmation
   // No dummy fallback: a fake number would route payment proofs to a stranger
   const waAdminPhone = orgSettings?.wa_number || '';
+  const isPayLaterSuccess = Boolean(
+    createdRegistration &&
+      createdRegistration.status === 'pending' &&
+      createdRegistration.total_amount > 0 &&
+      !createdRegistration.payment_proof_path
+  );
   const waLink = createdRegistration
     ? buildWhatsAppLink(waAdminPhone, event.wa_template, {
       event: event.title,
       kode: formatTicketCode(createdRegistration.code),
       nama: createdRegistration.contact_name,
       total: formatRupiah(createdRegistration.total_amount),
-      bukti: paymentProofName ? `Bukti terlampir (${paymentProofName})` : 'Bukti terunggah di sistem',
+      bukti: isPayLaterSuccess
+        ? 'Belum transfer (Bayar nanti)'
+        : paymentProofName
+        ? `Bukti terlampir (${paymentProofName})`
+        : 'Bukti terunggah di sistem',
     })
     : '#';
 
@@ -410,6 +426,8 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
         statusLabel:
           createdRegistration.status === 'waitlisted'
             ? 'DAFTAR TUNGGU / WAITLIST (Bukan Tiket Masuk)'
+            : isPayLaterSuccess
+            ? 'BELUM BAYAR / BAYAR NANTI (Bukan Tiket Masuk)'
             : 'MENUNGGU VERIFIKASI (Bukan Tiket Masuk)',
       });
     } catch (err) {
@@ -506,6 +524,13 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                   <div className="shrink-0">
                     {createdRegistration.status === 'waitlisted' ? (
                       <Badge variant="info">Daftar Tunggu</Badge>
+                    ) : isPayLaterSuccess ? (
+                      <Badge
+                        variant="outline"
+                        className="border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                      >
+                        Belum Bayar (Bayar Nanti)
+                      </Badge>
                     ) : (
                       <Badge variant="warning">Menunggu Verifikasi</Badge>
                     )}
@@ -513,6 +538,8 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                   <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
                     {createdRegistration.status === 'waitlisted'
                       ? 'Kuota sedang penuh. Panitia akan menghubungi Anda bila ada slot kosong; jangan transfer dulu.'
+                      : isPayLaterSuccess
+                      ? `Slot Anda sudah tercatat. Segera transfer ${formatRupiah(createdRegistration.total_amount)} dan kirim bukti bayar ke WhatsApp panitia agar E-Tiket dapat diaktifkan.`
                       : 'Panitia akan memeriksa pembayaran & berkas Anda'}
                   </p>
                 </div>
@@ -531,6 +558,8 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                     <div className="text-[11px] text-neutral-500">
                       {createdRegistration.status === 'waitlisted'
                         ? 'Status: Daftar tunggu / Waitlist (bukan tiket masuk)'
+                        : isPayLaterSuccess
+                        ? 'Status: Belum bayar / Bayar nanti (bukan tiket masuk)'
                         : 'Status: Menunggu verifikasi (bukan tiket masuk)'}
                     </div>
                   </div>
@@ -912,6 +941,88 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                       )}
                     </div>
 
+                    {/* Payment Mode Selector: Bayar Sekarang vs Bayar Nanti */}
+                    {(event.type_config as { allow_pay_later?: boolean } | undefined)?.allow_pay_later !== false && (
+                      <div className="mb-6">
+                        <span className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-2">
+                          Waktu Pembayaran
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Pilih waktu pembayaran">
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={paymentMode === 'now'}
+                            onClick={() => setPaymentMode('now')}
+                            className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
+                              paymentMode === 'now'
+                                ? 'border-neutral-900 bg-neutral-900/[0.03] ring-1 ring-neutral-900 dark:border-neutral-100 dark:bg-neutral-100/[0.05] dark:ring-neutral-100'
+                                : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
+                                Bayar Sekarang
+                              </span>
+                              <span
+                                className={`h-4 w-4 rounded-full border flex items-center justify-center ${
+                                  paymentMode === 'now'
+                                    ? 'border-neutral-900 dark:border-neutral-100'
+                                    : 'border-neutral-300 dark:border-neutral-600'
+                                }`}
+                              >
+                                {paymentMode === 'now' && (
+                                  <span className="h-2 w-2 rounded-full bg-neutral-900 dark:bg-neutral-100" />
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
+                              Transfer sekarang dan unggah bukti pembayaran langsung.
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={paymentMode === 'later'}
+                            onClick={() => {
+                              setPaymentMode('later');
+                              setErrors((prev) => {
+                                if (!prev.payment_proof) return prev;
+                                const next = { ...prev };
+                                delete next.payment_proof;
+                                return next;
+                              });
+                            }}
+                            className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
+                              paymentMode === 'later'
+                                ? 'border-orange-600 bg-orange-50/70 ring-1 ring-orange-600 dark:border-orange-500 dark:bg-orange-950/30 dark:ring-orange-500'
+                                : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
+                                Bayar Nanti
+                              </span>
+                              <span
+                                className={`h-4 w-4 rounded-full border flex items-center justify-center ${
+                                  paymentMode === 'later'
+                                    ? 'border-orange-600 dark:border-orange-400'
+                                    : 'border-neutral-300 dark:border-neutral-600'
+                                }`}
+                              >
+                                {paymentMode === 'later' && (
+                                  <span className="h-2 w-2 rounded-full bg-orange-600 dark:bg-orange-400" />
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
+                              Daftar dulu tanpa unggah bukti; transfer & konfirmasi menyusul.
+                            </p>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Payment Instruction & Bank / QRIS */}
                     {(() => {
                       const qris = orgSettings?.payment_info?.qris_url?.trim() || '';
@@ -1012,7 +1123,15 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                       );
                     })()}
 
-                    {/* Upload Bukti Pembayaran */}
+                    {/* Upload Bukti Pembayaran (hidden when Pay Later is chosen) */}
+                    {(event.type_config as { allow_pay_later?: boolean } | undefined)?.allow_pay_later !== false &&
+                    paymentMode === 'later' ? (
+                      <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-4 text-xs text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200 leading-relaxed">
+                        <strong className="block mb-1">Mode Bayar Nanti Aktif</strong>
+                        Anda tidak perlu mengunggah bukti transfer sekarang. Status pendaftaran akan tercatat sebagai{' '}
+                        <strong>Belum Bayar</strong>. Setelah mendaftar, silakan lakukan transfer ke rekening di atas dan kirim bukti pembayaran ke WhatsApp panitia agar E-Tiket dapat diaktifkan.
+                      </div>
+                    ) : (
                     <div className="space-y-2" id="payment_proof">
                       <label className="block text-sm font-semibold text-neutral-800 dark:text-neutral-200">
                         Unggah Bukti Transfer / Resi <span className="text-red-500">*</span>
@@ -1068,6 +1187,7 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                         </div>
                       )}
                     </div>
+                    )}
                   </div>
                 )}
 

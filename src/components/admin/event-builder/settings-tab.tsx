@@ -49,6 +49,8 @@ interface SettingsTabProps {
   setPriceType: (val: PriceType) => void;
   priceAmount: number | '';
   setPriceAmount: (val: number | '') => void;
+  allowPayLater: boolean;
+  setAllowPayLater: (val: boolean) => void;
   prefixCode: string;
   setPrefixCode: (val: string) => void;
   cardOrder: InfoCardId[];
@@ -100,6 +102,8 @@ export function SettingsTab({
   setPriceType,
   priceAmount,
   setPriceAmount,
+  allowPayLater,
+  setAllowPayLater,
   prefixCode,
   setPrefixCode,
   cardOrder,
@@ -551,6 +555,17 @@ export function SettingsTab({
             <option value="fixed">Biaya Tetap / Form (mis. Rp 750.000 / Tim)</option>
             <option value="per_participant">Biaya Dihitung Per Orang (mis. Rp 50.000 / Peserta)</option>
           </select>
+          {priceType !== 'free' && (
+            <label className="mt-2 flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowPayLater}
+                onChange={(e) => setAllowPayLater(e.target.checked)}
+                className="rounded border-neutral-300"
+              />
+              Izinkan pendaftar memilih <strong>Bayar Nanti</strong> (daftar dulu tanpa unggah bukti bayar)
+            </label>
+          )}
         </div>
 
         {/* Price Amount */}

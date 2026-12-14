@@ -103,6 +103,9 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
   );
   const [priceType, setPriceType] = useState<PriceType>(initialEvent?.price_type || 'fixed');
   const [priceAmount, setPriceAmount] = useState<number | ''>(initialEvent?.price_amount ?? 750000);
+  const [allowPayLater, setAllowPayLater] = useState<boolean>(
+    () => (initialEvent?.type_config as { allow_pay_later?: boolean } | undefined)?.allow_pay_later !== false
+  );
   const [prefixCode, setPrefixCode] = useState(initialEvent?.prefix_code || 'MSC');
   const [status, setStatus] = useState<EventStatus>(initialEvent?.status || 'open');
   const [waTemplate, setWaTemplate] = useState(
@@ -338,6 +341,7 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
         event_type: eventType,
         type_config: {
           ...(initialEvent?.type_config ?? {}),
+          allow_pay_later: allowPayLater,
           card_order: cardOrder,
           hidden_cards: hiddenCards,
           grouping: {
@@ -560,6 +564,8 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
           setPriceType={setPriceType}
           priceAmount={priceAmount}
           setPriceAmount={setPriceAmount}
+          allowPayLater={allowPayLater}
+          setAllowPayLater={setAllowPayLater}
           prefixCode={prefixCode}
           setPrefixCode={setPrefixCode}
           cardOrder={cardOrder}
