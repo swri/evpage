@@ -196,21 +196,28 @@ function EventRegistrationsContent({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [prevFilterState, setPrevFilterState] = useState({ searchQuery, statusFilter, pageSize });
 
-  // Reset to page 1 whenever filter or search query changes
+  // Reset to page 1 and clear stale selection whenever filter or search query changes
   if (
     prevFilterState.searchQuery !== searchQuery ||
     prevFilterState.statusFilter !== statusFilter ||
     prevFilterState.pageSize !== pageSize
   ) {
+    const filterChanged =
+      prevFilterState.searchQuery !== searchQuery ||
+      prevFilterState.statusFilter !== statusFilter;
     setPrevFilterState({ searchQuery, statusFilter, pageSize });
     setCurrentPage(1);
+    if (filterChanged && selectedIds.length > 0) {
+      setSelectedIds([]);
+    }
   }
 
   const totalPages = Math.max(1, Math.ceil(filteredRegistrations.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedRegistrations = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (safePage - 1) * pageSize;
     return filteredRegistrations.slice(start, start + pageSize);
-  }, [filteredRegistrations, currentPage, pageSize]);
+  }, [filteredRegistrations, safePage, pageSize]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -890,7 +897,7 @@ function EventRegistrationsContent({
         paginatedRegistrations={paginatedRegistrations}
         pageSize={pageSize}
         setPageSize={setPageSize}
-        currentPage={currentPage}
+        currentPage={safePage}
         setCurrentPage={setCurrentPage}
         totalPages={totalPages}
         canVerify={canVerify}

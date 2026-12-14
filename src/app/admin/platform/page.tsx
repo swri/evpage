@@ -32,6 +32,7 @@ export default function PlatformPage() {
   const { session, isPlatformAdmin, loading: orgLoading, refresh } = useOrg();
   const [overview, setOverview] = useState<PlatformOverview | null>(null);
   const [orphans, setOrphans] = useState<OrphanProof[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [onlyFinished, setOnlyFinished] = useState(false);
   const [confirmState, setConfirmState] = useState<{
@@ -43,12 +44,15 @@ export default function PlatformPage() {
   } | null>(null);
 
   const load = useCallback(async () => {
+    setLoadError(null);
     try {
       const [o, orphanList] = await Promise.all([getPlatformOverview(), findOrphanProofs()]);
       setOverview(o);
       setOrphans(orphanList);
     } catch (err) {
-      toast({ type: 'error', message: err instanceof Error ? err.message : 'Gagal memuat data platform' });
+      const msg = err instanceof Error ? err.message : 'Gagal memuat data platform';
+      setLoadError(msg);
+      toast({ type: 'error', message: msg });
     }
   }, [toast]);
 
@@ -91,6 +95,20 @@ export default function PlatformPage() {
       <div className="p-12 text-center text-sm text-neutral-500">
         <ShieldAlert className="mx-auto mb-2 h-6 w-6" />
         Halaman ini khusus super admin platform.
+      </div>
+    );
+  }
+  if (loadError && !overview) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50/70 p-8 text-center dark:border-red-900/60 dark:bg-red-950/30 space-y-3">
+        <ShieldAlert className="mx-auto h-7 w-7 text-red-600 dark:text-red-400" />
+        <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+          Gagal Memuat Data Pemeliharaan Platform
+        </p>
+        <p className="text-xs text-red-700 dark:text-red-300">{loadError}</p>
+        <Button size="sm" variant="outline" onClick={() => void load()}>
+          Coba Lagi
+        </Button>
       </div>
     );
   }

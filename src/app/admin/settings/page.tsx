@@ -53,7 +53,7 @@ export default function AdminSettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOrg) return;
+    if (!activeOrg || !canEdit || isSaving) return;
     setIsSaving(true);
     try {
       await updateOrganization(
@@ -319,7 +319,12 @@ export default function AdminSettingsPage() {
 
         {/* Submit */}
         <div className="flex justify-end pt-2">
-          <Button type="submit" isLoading={isSaving} className="text-xs font-semibold h-10 px-6">
+          <Button
+            type="submit"
+            disabled={!canEdit}
+            isLoading={isSaving}
+            className="text-xs font-semibold h-10 px-6"
+          >
             <Save className="h-3.5 w-3.5 mr-1.5" />
             <span>Simpan Semua Pengaturan</span>
           </Button>

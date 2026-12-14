@@ -16,6 +16,11 @@ interface DialogProps {
 
 function useFocusTrap(open: boolean, onEscape?: () => void) {
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const onEscapeRef = React.useRef(onEscape);
+
+  React.useEffect(() => {
+    onEscapeRef.current = onEscape;
+  }, [onEscape]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -36,7 +41,7 @@ function useFocusTrap(open: boolean, onEscape?: () => void) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (onEscape) onEscape();
+        if (onEscapeRef.current) onEscapeRef.current();
         return;
       }
 
@@ -78,7 +83,7 @@ function useFocusTrap(open: boolean, onEscape?: () => void) {
       window.removeEventListener('keydown', handleKeyDown);
       previousFocus?.focus?.();
     };
-  }, [open, onEscape]);
+  }, [open]);
 
   return containerRef;
 }

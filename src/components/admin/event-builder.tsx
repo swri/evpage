@@ -107,7 +107,7 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
   const [status, setStatus] = useState<EventStatus>(initialEvent?.status || 'open');
   const [waTemplate, setWaTemplate] = useState(
     initialEvent?.wa_template ||
-    'Halo Admin, saya telah mendaftar di *{event}*.\n\nKode: *{kode}*\nNama: *{nama}*\nTotal Bayar: *Rp {total}*\nBukti: {bukti}'
+    'Halo Admin, saya telah mendaftar di *{event}*.\n\nKode: *{kode}*\nNama: *{nama}*\nTotal Bayar: *{total}*\nBukti: {bukti}'
   );
   const [successMessage, setSuccessMessage] = useState(
     initialEvent?.success_message ||
@@ -134,10 +134,18 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
   // Preview State
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, unknown>>({});
 
-  // Auto-generate slug from title if new
+  // Track whether the admin manually edited the slug so title typing keeps updating slug
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialEvent?.slug));
+
+  const handleSlugChange = (val: string) => {
+    setSlugTouched(true);
+    setSlug(val);
+  };
+
+  // Auto-generate slug from title if new and slug hasn't been manually edited
   const handleTitleChange = (val: string) => {
     setTitle(val);
-    if (!isEdit && !slug) {
+    if (!isEdit && !slugTouched) {
       setSlug(
         val
           .toLowerCase()
@@ -525,7 +533,7 @@ export function EventBuilder({ initialEvent, isEdit = false }: EventBuilderProps
           groupingEnabled={groupingEnabled}
           setGroupingEnabled={setGroupingEnabled}
           slug={slug}
-          setSlug={setSlug}
+          setSlug={handleSlugChange}
           organizerName={organizerName}
           setOrganizerName={setOrganizerName}
           orgName={orgName}

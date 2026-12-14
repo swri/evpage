@@ -27,7 +27,8 @@ function isWhitelistedRemote(url: string): boolean {
 }
 
 export function EventBannerImage({ src, alt, className = '', priority = false }: EventBannerImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasError = !!src && failedSrc === src;
 
   if (!src || hasError) {
     return (
@@ -52,7 +53,7 @@ export function EventBannerImage({ src, alt, className = '', priority = false }:
       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       priority={priority}
       unoptimized={unoptimized}
-      onError={() => setHasError(true)}
+      onError={() => setFailedSrc(src)}
       className={`object-cover ${className}`}
     />
   );

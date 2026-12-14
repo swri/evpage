@@ -243,6 +243,7 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     // Check honeypot anti-spam
     if (honeypot) {
@@ -406,10 +407,17 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
         startsAtFormatted: event.starts_at ? formatEventDateTime(event.starts_at) : undefined,
         contactName: createdRegistration.contact_name,
         code: formatTicketCode(createdRegistration.code),
-        statusLabel: 'MENUNGGU VERIFIKASI (Bukan Tiket Masuk)',
+        statusLabel:
+          createdRegistration.status === 'waitlisted'
+            ? 'DAFTAR TUNGGU / WAITLIST (Bukan Tiket Masuk)'
+            : 'MENUNGGU VERIFIKASI (Bukan Tiket Masuk)',
       });
     } catch (err) {
       logger.error('proof-download', 'Gagal mengunduh bukti pendaftaran:', err);
+      toast({
+        type: 'error',
+        message: 'Gagal mengunduh bukti pendaftaran. Silakan coba lagi atau screenshot layar ini.',
+      });
     } finally {
       setIsDownloadingProof(false);
     }
@@ -521,7 +529,9 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                       Simpan Bukti Pendaftaran
                     </div>
                     <div className="text-[11px] text-neutral-500">
-                      Status: Menunggu verifikasi (bukan tiket masuk)
+                      {createdRegistration.status === 'waitlisted'
+                        ? 'Status: Daftar tunggu / Waitlist (bukan tiket masuk)'
+                        : 'Status: Menunggu verifikasi (bukan tiket masuk)'}
                     </div>
                   </div>
                   <Button
@@ -547,19 +557,27 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
 
               {/* WhatsApp Action Button */}
               <div className="mt-8 border-t border-neutral-200 pt-6 dark:border-neutral-800">
-                <div className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
-                  Langkah Terakhir: Klik tombol di bawah untuk mengirim konfirmasi dan bukti bayar langsung ke WhatsApp Panitia:
-                </div>
-                <a
-                  href={waLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-emerald-700 active:scale-[0.99] transition-all"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span>Konfirmasi via WhatsApp Panitia</span>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-                </a>
+                {waAdminPhone.trim() ? (
+                  <>
+                    <div className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
+                      Langkah Terakhir: Klik tombol di bawah untuk mengirim konfirmasi dan bukti bayar langsung ke WhatsApp Panitia:
+                    </div>
+                    <a
+                      href={waLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-emerald-700 active:scale-[0.99] transition-all"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      <span>Konfirmasi via WhatsApp Panitia</span>
+                      <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                    </a>
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 text-center text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-800/40 dark:text-neutral-400">
+                    Pendaftaran Anda telah tercatat. Silakan pantau status verifikasi di halaman <strong>Cek Tiket</strong> atau hubungi panitia melalui kanal resmi acara.
+                  </div>
+                )}
               </div>
 
               {/* Registration Summary */}
@@ -806,22 +824,39 @@ export function EventRegistrationClient({ slug, preloaded, initialEvent, initial
                             ...prev,
                             [field.id]: val,
                           }));
-                          if (errors[field.id]) {
-                            setErrors((prev) => {
-                              const updated = { ...prev };
-                              delete updated[field.id];
-                              return updated;
-                            });
-                          }
+                          setErrors((prev) => {
+                            const hasFieldErr = Boolean(prev[field.id]);
+                            const prefix = `${field.id}_`;
+                            const hasSubErr = Object.keys(prev).some((k) => k.startsWith(prefix));
+                            if (!hasFieldErr && !hasSubErr) return prev;
+                            const updated = { ...prev };
+                            delete updated[field.id];
+                            for (const k of Object.keys(updated)) {
+                              if (k.startsWith(prefix)) delete updated[k];
+                            }
+                            return updated;
+                          });
                         }}
                         error={errors[field.id]}
+                        subFieldErrors={errors}
                       />
                     ))}
                   </div>
                 </div>
 
-                {/* Payment Section (if not free) */}
-                {event.price_type !== 'free' && (
+                {/* Payment Section (if not free and not joining waitlist) */}
+                {event.price_type !== 'free' && joinsWaitlist && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-5 dark:border-blue-900/60 dark:bg-blue-950/30">
+                    <h2 className="text-sm font-bold text-blue-900 dark:text-blue-200">
+                      Pembayaran Ditunda (Mode Daftar Tunggu / Waitlist)
+                    </h2>
+                    <p className="mt-1 text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
+                      Kuota utama saat ini penuh, sehingga pendaftaran Anda akan masuk ke <strong>Daftar Tunggu</strong>. Anda <strong>tidak perlu mentransfer atau mengunggah bukti pembayaran sekarang</strong>. Panitia akan menghubungi Anda apabila ada kuota yang terbuka.
+                    </p>
+                  </div>
+                )}
+
+                {event.price_type !== 'free' && !joinsWaitlist && (
                   <div className="rounded-xl border border-neutral-200/90 bg-white p-6 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
                     <div className="mb-4 border-b border-neutral-200 pb-3 dark:border-neutral-800">
                       <div className="flex items-center justify-between">

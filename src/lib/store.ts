@@ -339,7 +339,7 @@ export async function saveEvent(eventData: Partial<EventItem>): Promise<EventIte
       organization_id: eventData.organization_id,
       contact_config: eventData.contact_config,
       form_schema: eventData.form_schema || [],
-      wa_template: eventData.wa_template || 'Halo Admin, saya telah mendaftar di *{event}*.\n\nKode Pendaftaran: *{kode}*\nNama: *{nama}*\nTotal Bayar: *Rp {total}*\nBukti: {bukti}',
+      wa_template: eventData.wa_template || 'Halo Admin, saya telah mendaftar di *{event}*.\n\nKode Pendaftaran: *{kode}*\nNama: *{nama}*\nTotal Bayar: *{total}*\nBukti: {bukti}',
       success_message: eventData.success_message || 'Terima kasih telah mendaftar! Mohon segera konfirmasi pembayaran melalui WhatsApp.',
       status: eventData.status || 'open',
       created_at: now,

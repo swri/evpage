@@ -312,6 +312,7 @@ export function RandomTeamModal({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   if (!open || !isClient) return null;

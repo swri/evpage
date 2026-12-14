@@ -273,6 +273,7 @@ export function SettingsTab({
             className="flex h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           >
             <option value="open">Buka (Menerima Pendaftaran)</option>
+            <option value="draft">Draft (Belum Dipublikasikan)</option>
             <option value="closed">Ditutup Sementara</option>
             <option value="archived">Diarsipkan (Selesai)</option>
           </select>

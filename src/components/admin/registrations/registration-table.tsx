@@ -223,12 +223,22 @@ export function RegistrationTable({
               paginatedRegistrations.map((reg) => {
                 const isSelected = selectedIds.includes(reg.id);
 
-                const primaryAnswer =
+                const rawPrimary =
                   reg.answers?.team_name ||
                   reg.answers?.full_name ||
                   reg.answers?.participant_name ||
-                  Object.values(reg.answers || {})[0] ||
-                  '-';
+                  Object.values(reg.answers || {}).find(
+                    (v) => typeof v === 'string' && v.trim().length > 0
+                  ) ||
+                  Object.values(reg.answers || {})[0];
+                const primaryAnswer =
+                  rawPrimary === null || rawPrimary === undefined
+                    ? '-'
+                    : Array.isArray(rawPrimary)
+                    ? `${rawPrimary.length} item`
+                    : typeof rawPrimary === 'object'
+                    ? (rawPrimary as { name?: string }).name || 'Lampiran'
+                    : String(rawPrimary);
 
                 return (
                   <tr

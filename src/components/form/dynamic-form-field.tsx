@@ -14,6 +14,7 @@ interface DynamicFormFieldProps {
   value: unknown;
   onChange: (value: unknown) => void;
   error?: string;
+  subFieldErrors?: Record<string, string>;
   disabled?: boolean;
   eventId?: string;
 }
@@ -23,6 +24,7 @@ export function DynamicFormField({
   value,
   onChange,
   error,
+  subFieldErrors,
   disabled,
   eventId
 }: DynamicFormFieldProps) {
@@ -242,7 +244,7 @@ export function DynamicFormField({
         };
 
         const removeRow = (index: number) => {
-          if (rows.length <= minRows && rows.length === 1) return;
+          if (rows.length <= minRows) return;
           onChange(rows.filter((_, idx) => idx !== index));
         };
 
@@ -266,7 +268,7 @@ export function DynamicFormField({
                   <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
                     {label} #{index + 1}
                   </span>
-                  {rows.length > 1 && (
+                  {rows.length > minRows && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -281,41 +283,65 @@ export function DynamicFormField({
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                  {subFields?.map((sf) => (
-                    <div key={sf.id} className="space-y-1">
-                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        {sf.label} {sf.validation?.required && <span className="text-red-500">*</span>}
-                      </label>
-                      {sf.type === 'select' ? (
-                        <select
-                          value={typeof row[sf.id] === 'string' || typeof row[sf.id] === 'number' ? (row[sf.id] as string | number) : ''}
-                          onChange={(e) => updateRowField(index, sf.id, e.target.value)}
-                          className="flex h-9 w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-base sm:text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                  {subFields?.map((sf) => {
+                    const subKey = `${id}_${index}_${sf.id}`;
+                    const subError = subFieldErrors?.[subKey];
+                    return (
+                      <div key={sf.id} className="space-y-1">
+                        <label
+                          htmlFor={subKey}
+                          className="text-xs font-medium text-neutral-700 dark:text-neutral-300"
                         >
-                          <option value="">{sf.placeholder || '-- Pilih --'}</option>
-                          {sf.options?.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type={sf.type === 'number' ? 'number' : 'text'}
-                          placeholder={sf.placeholder}
-                          value={typeof row[sf.id] === 'string' || typeof row[sf.id] === 'number' ? (row[sf.id] as string | number) : ''}
-                          onChange={(e) =>
-                            updateRowField(
-                              index,
-                              sf.id,
-                              sf.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value
-                            )
-                          }
-                          className="flex h-9 w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-                        />
-                      )}
-                    </div>
-                  ))}
+                          {sf.label} {sf.validation?.required && <span className="text-red-500">*</span>}
+                        </label>
+                        {sf.type === 'select' ? (
+                          <select
+                            id={subKey}
+                            value={typeof row[sf.id] === 'string' || typeof row[sf.id] === 'number' ? (row[sf.id] as string | number) : ''}
+                            onChange={(e) => updateRowField(index, sf.id, e.target.value)}
+                            aria-invalid={!!subError}
+                            className={`flex h-9 w-full rounded-md border bg-white px-2.5 py-1 text-base sm:text-xs text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100 ${
+                              subError
+                                ? 'border-red-500 dark:border-red-500'
+                                : 'border-neutral-300 dark:border-neutral-700'
+                            }`}
+                          >
+                            <option value="">{sf.placeholder || '-- Pilih --'}</option>
+                            {sf.options?.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            id={subKey}
+                            type={sf.type === 'number' ? 'number' : 'text'}
+                            placeholder={sf.placeholder}
+                            value={typeof row[sf.id] === 'string' || typeof row[sf.id] === 'number' ? (row[sf.id] as string | number) : ''}
+                            onChange={(e) =>
+                              updateRowField(
+                                index,
+                                sf.id,
+                                sf.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value
+                              )
+                            }
+                            aria-invalid={!!subError}
+                            className={`flex h-9 w-full rounded-md border bg-white px-2.5 py-1 text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 dark:bg-neutral-800 dark:text-neutral-100 ${
+                              subError
+                                ? 'border-red-500 dark:border-red-500'
+                                : 'border-neutral-300 dark:border-neutral-700'
+                            }`}
+                          />
+                        )}
+                        {subError && (
+                          <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                            {subError}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
